@@ -65,6 +65,8 @@ ARROWS = ("↑", "↓", "←", "→")
 FUNCTIONS = ("Esc", *(f"F{i}" for i in range(1, 13)))
 NAVIGATION = ("Insert", "Delete", "Home", "End", "PgUp", "PgDn", *ARROWS)
 KEYS = frozenset((*KEY_RECTS, *FUNCTIONS, *NAVIGATION))
+MOUSE_BUTTONS = ("鼠标左键", "鼠标中键", "鼠标右键")
+OUTPUTS = KEYS | frozenset(MOUSE_BUTTONS)
 DEFAULTS = {"pad": PAD_RECTS, "keyboard": KEY_RECTS}
 
 

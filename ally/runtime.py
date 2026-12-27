@@ -13,7 +13,7 @@ from .engine import Engine
 class Runtime(threading.Thread):
     def __init__(self, data):
         super().__init__(name="AllyInput", daemon=True)
-        self.engine = Engine(win.keyboard, win.move)
+        self.engine = Engine(win.output, win.move)
         self.stop_event = threading.Event()
         self.publish(data, False)
         self.status = ("", None, "", False)

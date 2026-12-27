@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from .layout import AUX, AUX_KEYS, DEFAULTS, KEYS, SLOTS, STICKS
+from .layout import AUX, AUX_KEYS, DEFAULTS, OUTPUTS, SLOTS, STICKS
 
 
 def profile(name, path=""):
@@ -41,7 +41,7 @@ def validate(data):
             raise ValueError("配置名称或应用路径无效")
         names.add(name)
         keys = item["bindings"]
-        if not keys.keys() <= SLOTS or not set(keys.values()) <= KEYS:
+        if not keys.keys() <= SLOTS or not set(keys.values()) <= OUTPUTS:
             raise ValueError("存在无效的按键映射")
         if not isinstance(item["mouse"], list) or not set(item["mouse"]) <= set(STICKS):
             raise ValueError("摇杆模式无效")

@@ -12,7 +12,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from ally.config import initial, read_config
-from ally.layout import summary
+from ally.layout import MOUSE_BUTTONS, summary
 from ally.main_window import MainWindow
 from ally.widgets import STYLE
 
@@ -128,6 +128,18 @@ class WindowTests(unittest.TestCase):
         click_key(w.pad, "M1")
         self.assertNotIn("M1", w.pad.unavailable)
         self.assertEqual(read_config(self.path)["sources"], {"M1": "F14"})
+
+    def test_mouse_button_bindings(self):
+        w = self.window
+        for button, output in zip(("A", "B", "X"), MOUSE_BUTTONS, strict=True):
+            self.modal(lambda dialog, output=output: press(dialog, output))
+            click_key(w.pad, button)
+            self.assertEqual(w.current["bindings"][button], output)
+        loaded = read_config(self.path)
+        self.assertEqual(
+            loaded["profiles"][0]["bindings"],
+            {"A": "鼠标左键", "B": "鼠标中键", "X": "鼠标右键"},
+        )
 
     def test_application_creation(self):
         w = self.window

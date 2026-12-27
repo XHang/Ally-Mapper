@@ -1,5 +1,6 @@
 """不向操作系统注入事件。验证配置、XInput 解码、输出结构和前台切换。"""
 
+from collections import Counter
 import ctypes
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,7 @@ from unittest.mock import patch
 from ally import windows as win
 from ally.config import choose, initial, profile, read_config, save_config, validate
 from ally.engine import Engine
-from ally.layout import ARROWS, KEYS, assign, summary
+from ally.layout import ARROWS, KEYS, MOUSE_BUTTONS, OUTPUTS, assign, summary
 from ally.runtime import Runtime
 
 
@@ -43,6 +44,23 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(data)
 
+    def test_mouse_button_bindings(self):
+        data = initial()
+        app = data["profiles"][0]
+        for slot, key in zip(("A", "B", "X"), MOUSE_BUTTONS, strict=True):
+            assign(app, slot, key)
+        self.assertEqual(
+            app["bindings"], {"A": "鼠标左键", "B": "鼠标中键", "X": "鼠标右键"}
+        )
+        self.assertTrue(set(app["bindings"].values()) <= OUTPUTS)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "mouse.json"
+            save_config(path, data)
+            self.assertEqual(read_config(path)["profiles"], data["profiles"])
+        app["bindings"]["A"] = "鼠标侧键"
+        with self.assertRaises(ValueError):
+            validate(data)
+
     def test_auxiliary_cannot_loop(self):
         data = initial()
         data["sources"] = {"M1": "F8"}
@@ -56,6 +74,8 @@ class ConfigTests(unittest.TestCase):
     def test_scans(self):
         self.assertEqual(KEYS, set(win.SCANS))
         self.assertEqual(len(set(win.SCANS.values())), len(KEYS))
+        self.assertEqual(OUTPUTS, KEYS | set(MOUSE_BUTTONS))
+        self.assertEqual(set(win.MOUSE_FLAGS), set(MOUSE_BUTTONS))
         self.assertEqual(ctypes.sizeof(win.Input), 40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28)
         self.assertEqual(ctypes.sizeof(win.State), 16)
         with patch.object(win, "send_one") as fake:
@@ -66,6 +86,23 @@ class ConfigTests(unittest.TestCase):
         events = [call.args[0].payload for call in fake.call_args_list]
         self.assertEqual([(e.key.scan, e.key.flags) for e in events[:3]], [(72, 9), (72, 11), (57, 8)])
         self.assertEqual((events[3].mouse.dx, events[3].mouse.dy), (-5, 12))
+
+    def test_mouse_button_output(self):
+        with patch.object(win, "send_one") as fake:
+            for key in MOUSE_BUTTONS:
+                win.output(key, True)
+                win.output(key, False)
+            win.output("空格", True)
+        events = [call.args[0] for call in fake.call_args_list]
+        self.assertEqual([event.kind for event in events], [0] * 6 + [1])
+        self.assertEqual(
+            [event.payload.mouse.flags for event in events[:6]],
+            [0x0002, 0x0004, 0x0020, 0x0040, 0x0008, 0x0010],
+        )
+        self.assertTrue(
+            all((event.payload.mouse.dx, event.payload.mouse.dy) == (0, 0) for event in events[:6])
+        )
+        self.assertEqual((events[6].payload.key.scan, events[6].payload.key.flags), (57, 8))
 
 
 class EngineTests(unittest.TestCase):
@@ -105,6 +142,30 @@ class EngineTests(unittest.TestCase):
         assign(self.p, "右摇杆", None)
         self.step(rx=32767)
         self.assertEqual(self.events, [(0, -12)])
+
+    def test_mouse_button_bindings(self):
+        self.p["bindings"] = {"A": "鼠标左键", "B": "鼠标中键", "X": "鼠标右键", "Y": "鼠标左键"}
+        self.step(buttons=0x1000 | 0x2000 | 0x4000 | 0x8000)
+        self.assertEqual(self.engine.held, set(MOUSE_BUTTONS))
+        self.step(buttons=0x1000)
+        self.assertEqual(self.engine.held, {"鼠标左键"})
+        self.step(buttons=0x2000)
+        self.assertEqual(self.engine.held, {"鼠标中键"})
+        self.engine.reset()
+        self.assertFalse(self.engine.held)
+        self.assertEqual(
+            Counter(self.events),
+            Counter(
+                {
+                    ("鼠标左键", True): 1,
+                    ("鼠标中键", True): 2,
+                    ("鼠标右键", True): 1,
+                    ("鼠标左键", False): 1,
+                    ("鼠标中键", False): 2,
+                    ("鼠标右键", False): 1,
+                }
+            ),
+        )
 
     def test_trigger_modifiers_and_release(self):
         self.p["bindings"] = {"LT": "左 Shift", "R3": "W", "M1": "空格"}

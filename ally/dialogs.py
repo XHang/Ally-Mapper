@@ -15,6 +15,7 @@ from .layout import (
     DIRECTIONS,
     FACE,
     FUNCTIONS,
+    MOUSE_BUTTONS,
     NAVIGATION,
     STICKS,
     members,
@@ -92,7 +93,7 @@ class AppDialog(Dialog):
 
 class KeyDialog(Dialog):
     def __init__(self, parent, image, rects, name, current, sources=None):
-        super().__init__(parent, f"{name}   /   选择键盘按键")
+        super().__init__(parent, f"{name}   /   选择键盘或鼠标按键")
         self.value = None
         if name in AUX:
             self.source = QComboBox()
@@ -110,6 +111,12 @@ class KeyDialog(Dialog):
         self.canvas.bound = {current} if current else set()
         self.canvas.clicked.connect(self.pick)
         self.box.addWidget(self.canvas, 1)
+        row(
+            self.box,
+            label("鼠标按键", "muted"),
+            *(button(k, partial(self.pick, k), "small") for k in MOUSE_BUTTONS),
+            None,
+        )
         row(self.box, *(button(k, partial(self.pick, k), "small") for k in NAVIGATION))
         self.hint = label("", "muted")
         self.current = current or "未绑定"
@@ -122,11 +129,11 @@ class KeyDialog(Dialog):
             button("清除绑定", partial(self.pick, None), "danger"),
             button("取消", self.reject),
         )
-        fit(self, 1000, 600 if name in AUX else 552)
+        fit(self, 1000, 648 if name in AUX else 600)
 
     def hover(self, key):
         self.hint.setText(
-            f"当前  {self.current}    ·    " + (f"选择  {key}" if key else "点选图片上的按键")
+            f"当前  {self.current}    ·    " + (f"选择  {key}" if key else "点选图片按键或下方鼠标按键")
         )
 
     def pick(self, key):

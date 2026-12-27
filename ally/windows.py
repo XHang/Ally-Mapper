@@ -224,5 +224,24 @@ def keyboard(name, down):
     send_one(Input(1, Payload(key=KeyInput(0, code & 255, flags, 0, 0))))
 
 
+MOUSE_FLAGS = {
+    "鼠标左键": (0x0002, 0x0004),
+    "鼠标中键": (0x0020, 0x0040),
+    "鼠标右键": (0x0008, 0x0010),
+}
+
+
+def mouse(name, down):
+    flags = MOUSE_FLAGS[name][0 if down else 1]
+    send_one(Input(0, Payload(mouse=MouseInput(0, 0, 0, flags, 0, 0))))
+
+
+def output(name, down):
+    if name in MOUSE_FLAGS:
+        mouse(name, down)
+    else:
+        keyboard(name, down)
+
+
 def move(dx, dy):
     send_one(Input(0, Payload(mouse=MouseInput(dx, dy, 0, 1, 0, 0))))

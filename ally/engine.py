@@ -24,8 +24,8 @@ MODIFIERS = {side + " " + key for side in ("左", "右") for key in ("Shift", "C
 
 
 class Engine:
-    def __init__(self, keyboard, move):
-        self.keyboard = keyboard
+    def __init__(self, press, move):
+        self.press = press
         self.move = move
         self.held = set()
         self.previous = set()
@@ -34,10 +34,10 @@ class Engine:
     def sync(self, wanted):
         # 按目标键去重。两个来源共用一个键时，直到最后一个来源松开才抬键。
         for key in sorted(self.held - wanted, key=MODIFIERS.__contains__):
-            self.keyboard(key, False)
+            self.press(key, False)
             self.held.remove(key)
         for key in sorted(wanted - self.held, key=lambda k: k not in MODIFIERS):
-            self.keyboard(key, True)
+            self.press(key, True)
             self.held.add(key)
 
     def reset(self):
@@ -47,7 +47,7 @@ class Engine:
         error = None
         for key in sorted(self.held, key=MODIFIERS.__contains__):
             try:
-                self.keyboard(key, False)
+                self.press(key, False)
                 self.held.remove(key)
             except OSError as exc:
                 error = exc
